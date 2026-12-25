@@ -1,7 +1,7 @@
 # Docker image for ubuntu using the ubuntu template
 ARG IMAGE_NAME="ubuntu"
 ARG PHP_SERVER="ubuntu"
-ARG BUILD_DATE="202612200921"
+ARG BUILD_DATE="202612242038"
 ARG LANGUAGE="en_US.UTF-8"
 ARG TIMEZONE="America/New_York"
 ARG WWW_ROOT_DIR="/usr/local/share/httpd/default"
@@ -74,6 +74,7 @@ RUN set -e; \
       amd64|i386) UBU_MIRROR="http://archive.ubuntu.com/ubuntu"; UBU_SECURITY="http://security.ubuntu.com/ubuntu";; \
       *) UBU_MIRROR="http://ports.ubuntu.com/ubuntu-ports"; UBU_SECURITY="$UBU_MIRROR";; \
     esac; \
+    case "$UBU_SUITE" in oracular) UBU_MIRROR="http://old-releases.ubuntu.com/ubuntu"; UBU_SECURITY="$UBU_MIRROR";; esac; \
     rm -f /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true; \
     printf '%s\n' "deb $UBU_MIRROR $UBU_SUITE main restricted universe multiverse" "deb $UBU_MIRROR $UBU_SUITE-updates main restricted universe multiverse" "deb $UBU_MIRROR $UBU_SUITE-backports main restricted universe multiverse" "deb $UBU_SECURITY $UBU_SUITE-security main restricted universe multiverse" >/etc/apt/sources.list; \
   fi
@@ -82,6 +83,13 @@ RUN set -e; \
   echo "Updating the system"; \
   export DEBIAN_FRONTEND=noninteractive; \
   apt-get update && apt-get upgrade -yy && apt-get dist-upgrade -yy
+
+# Rust coreutils breaks env shebangs under emulated builds, so use GNU coreutils where Rust is the default
+RUN set -e; \
+  export DEBIAN_FRONTEND=noninteractive; \
+  if dpkg -s coreutils-from-uutils >/dev/null 2>&1; then \
+    apt-get install -yy --allow-remove-essential coreutils-from-gnu coreutils-from-uutils-; \
+  fi
 
 COPY ./rootfs/. /
 
@@ -175,7 +183,7 @@ RUN echo "Custom Applications"; \
 echo ""
 
 RUN echo "Running custom commands"; \
-  if [ -f "/root/docker/setup/05-custom.sh" ];then echo "Running the custom script";/root/docker/setup/05-custom.sh||{ echo "Failed to execute /root/docker/setup/05-custom.sh" && exit 10; };echo "Done running the custom script";fi; \
+  if [ -f "/root/docker/setup/05-custom.sh" ];then echo "Running the custom script";/root/docker/setup/05-custom.sh||{ echo "Failed to execute /root/docker/setup/05-custom.sh" >&2 && exit 10; };echo "Done running the custom script";fi; \
   echo ""
 
 RUN echo "Running final commands before cleanup"; \
@@ -261,7 +269,7 @@ ENV WWW_ROOT_DIR="${WWW_ROOT_DIR}"
 
 COPY --from=build /. /
 
-VOLUME [ "/config","/data" ]
+
 
 EXPOSE ${SERVICE_PORT} ${ENV_PORTS}
 
