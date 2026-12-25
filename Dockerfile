@@ -1,7 +1,7 @@
 # Docker image for ubuntu using the ubuntu template
 ARG IMAGE_NAME="ubuntu"
 ARG PHP_SERVER="ubuntu"
-ARG BUILD_DATE="202612242038"
+ARG BUILD_DATE="202612250019"
 ARG LANGUAGE="en_US.UTF-8"
 ARG TIMEZONE="America/New_York"
 ARG WWW_ROOT_DIR="/usr/local/share/httpd/default"
@@ -27,6 +27,8 @@ ARG DISTRO_VERSION="${IMAGE_VERSION}"
 ARG BUILD_VERSION="${BUILD_DATE}"
 
 FROM tianon/gosu:latest AS gosu
+FROM alpine:latest AS tini_provider
+RUN apk add --no-cache tini-static && cp /sbin/tini-static /sbin/tini
 FROM ${PULL_URL}:${DISTRO_VERSION} AS build
 ARG TZ
 ARG PATH
@@ -110,6 +112,8 @@ ENV SHELL="/bin/bash"
 SHELL [ "/bin/bash", "-c" ]
 
 COPY --from=gosu /usr/local/bin/gosu /usr/local/bin/gosu
+# not every release packages tini, so ship the static binary
+COPY --from=tini_provider /sbin/tini /usr/local/bin/tini
 
 RUN echo "Initializing the system"; \
   $SHELL_OPTS; \
